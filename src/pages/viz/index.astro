@@ -1,0 +1,43 @@
+---
+import { getRelativeLocaleUrl } from "astro:i18n";
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Breadcrumb from "@/components/Breadcrumb.astro";
+import Main from "@/components/Main.astro";
+import Footer from "@/components/Footer.astro";
+import { VIZ_PAGES } from "@/data/viz";
+import { useTranslations } from "@/i18n";
+import config from "@/config";
+
+const locale = Astro.currentLocale ?? config.site.lang;
+const t = useTranslations(locale);
+---
+
+<Layout
+  title={`${t.pages.vizTitle} | ${config.site.title}`}
+  description={t.pages.vizDesc}
+>
+  <Header />
+
+  <Breadcrumb />
+
+  <Main pageTitle={t.pages.vizTitle} pageDesc={t.pages.vizDesc}>
+    <ul class="max-w-app">
+      {
+        VIZ_PAGES.map(page => (
+          <li class="border-border border-t py-4 last:border-b">
+            <a
+              href={getRelativeLocaleUrl(locale, `viz/${page.slug}/`)}
+              class="text-accent font-serif text-xl font-semibold decoration-dashed underline-offset-4 hover:underline"
+            >
+              {page.title}
+            </a>
+            <p class="text-muted-foreground mt-1">{page.desc}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </Main>
+
+  <Footer />
+</Layout>

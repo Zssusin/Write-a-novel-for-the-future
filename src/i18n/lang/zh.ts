@@ -6,6 +6,7 @@ export default {
     posts: "文章",
     tags: "标签",
     about: "关于",
+    viz: "可视化",
     archives: "归档",
     search: "搜索",
   },
@@ -78,6 +79,9 @@ export default {
 
     searchTitle: "搜索",
     searchDesc: "搜索任意文章……",
+
+    vizTitle: "可视化",
+    vizDesc: "把公开的太空数据画成能自己动手看的图。",
   },
   a11y: {
     skipToContent: "跳到正文",

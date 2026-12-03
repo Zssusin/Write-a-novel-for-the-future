@@ -7,6 +7,7 @@ import {
 import tailwindcss from "@tailwindcss/vite";
 import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
+import svelte from "@astrojs/svelte";
 import { unified } from "@astrojs/markdown-remark";
 import remarkToc from "remark-toc";
 import remarkCollapse from "remark-collapse";
@@ -39,6 +40,11 @@ export default defineConfig({
     }),
     // 把根目录的 _headers 复制进 dist/。为什么不能直接放 public/，见那个文件顶部
     cacheHeaders(),
+    /*
+      Svelte 只用在 src/components/viz/ 里的交互图表上。其余页面仍然是纯 .astro，
+      不带任何框架运行时 —— 只有挂了 client:* 的那一页才会下载 Svelte。
+    */
+    svelte(),
   ],
   i18n: {
     // Keep in sync with `site.lang` in astro-paper.config.ts.
