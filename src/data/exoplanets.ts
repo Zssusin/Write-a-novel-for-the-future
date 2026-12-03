@@ -37,6 +37,11 @@ export type ExoplanetFile = {
     period: (number | null)[];
     /** 半径，地球半径 */
     radius: (number | null)[];
+    /**
+     * 这个半径是不是推算的：1 = 上游从质量按质量—半径关系换算的，0 = 实测
+     * （或者根本没有半径）。没被凌星法看到过的行星基本都是 1。
+     */
+    radiusCalc: (0 | 1)[];
     /** 质量或 M·sin(i)，地球质量 */
     mass: (number | null)[];
     /** 平衡温度，K */

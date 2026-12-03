@@ -7,8 +7,11 @@
   另一张表 ps 是每篇文献一行，同一颗行星会出现很多次，不适合直接画图。
 
   ⚠️ 「推算补上」这一点会反映在图上：没被凌星法看到过的行星没有实测半径，
-  表里的半径是按质量换算的。图表页的说明文字里交代了这件事，改列的时候
-  别把那段说明弄丢。
+  表里的半径是上游按 Chen & Kipping (2017) 的质量—半径关系从质量换算的
+  （https://exoplanetarchive.ipac.caltech.edu/docs/pscp_calc.html）。
+  哪些值是算出来的，上游写在对应的 *_reflink 列里（"Calculated Value"）。
+  我们把半径的这个标记带下来（radiusCalc 列），图上据此画成空心，
+  图表页的说明文字里也交代了这件事 —— 改列的时候别把这两处弄丢。
 
   这个模块做三件事，对应三个导出：
     fetchExoplanets  去上游取，校验每一行，转成站内的形状（适配器）
@@ -34,6 +37,7 @@ const COLUMNS = [
   "disc_year",
   "pl_orbper",
   "pl_rade",
+  "pl_rade_reflink",
   "pl_bmasse",
   "pl_eqt",
   "pl_orbsmax",
@@ -64,6 +68,8 @@ const UpstreamRow = z.object({
   disc_year: nullableNumber,
   pl_orbper: nullableNumber,
   pl_rade: nullableNumber,
+  // 一段 HTML 链接，指向给出这个值的文献；推算的值写的是 "Calculated Value"
+  pl_rade_reflink: z.string().nullable(),
   pl_bmasse: nullableNumber,
   pl_eqt: nullableNumber,
   pl_orbsmax: nullableNumber,
@@ -78,6 +84,8 @@ export type Planet = {
   year: number;
   period: number | null;
   radius: number | null;
+  /** 半径不是实测的，是上游从质量推算的 */
+  radiusCalc: boolean;
   mass: number | null;
   eqt: number | null;
   sma: number | null;
@@ -91,6 +99,15 @@ export type Planet = {
 function round(value: number | null): number | null {
   if (value === null) return null;
   return Number(value.toPrecision(4));
+}
+
+/*
+  上游的写法是 <a refstr=CALCULATED_VALUE href=...>Calculated Value</a>。
+  不去解析这段 HTML，只认里面有没有 calculated 这个词 —— 上游改个属性顺序、
+  换个链接地址都不会影响判断。
+*/
+function isCalculated(reflink: string): boolean {
+  return /calculated/i.test(reflink);
 }
 
 export async function fetchExoplanets(fetchText: Fetcher): Promise<Planet[]> {
@@ -124,6 +141,8 @@ export async function fetchExoplanets(fetchText: Fetcher): Promise<Planet[]> {
       year: row.disc_year,
       period: round(row.pl_orbper),
       radius: round(row.pl_rade),
+      radiusCalc:
+        row.pl_rade !== null && isCalculated(row.pl_rade_reflink ?? ""),
       mass: round(row.pl_bmasse),
       eqt: round(row.pl_eqt),
       sma: round(row.pl_orbsmax),
@@ -171,6 +190,7 @@ export function toDataFile(planets: Planet[], fetchedAt: string): ExoplanetFile 
       year: planets.map(p => p.year),
       period: planets.map(p => p.period),
       radius: planets.map(p => p.radius),
+      radiusCalc: planets.map(p => (p.radiusCalc ? 1 : 0)),
       mass: planets.map(p => p.mass),
       eqt: planets.map(p => p.eqt),
       sma: planets.map(p => p.sma),
