@@ -50,6 +50,10 @@ export type ExoplanetFile = {
     sma: (number | null)[];
     /** 到太阳系的距离，秒差距 */
     dist: (number | null)[];
+    /** 恒星的赤经，J2000，度 */
+    ra: (number | null)[];
+    /** 恒星的赤纬，J2000，度 */
+    dec: (number | null)[];
   };
 };
 

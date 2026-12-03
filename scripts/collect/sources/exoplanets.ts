@@ -42,6 +42,8 @@ const COLUMNS = [
   "pl_eqt",
   "pl_orbsmax",
   "sy_dist",
+  "ra",
+  "dec",
 ] as const;
 
 /*
@@ -74,6 +76,8 @@ const UpstreamRow = z.object({
   pl_eqt: nullableNumber,
   pl_orbsmax: nullableNumber,
   sy_dist: nullableNumber,
+  ra: nullableNumber,
+  dec: nullableNumber,
 });
 
 /** 站内的行星记录。字段名和单位从这里起由我们自己定，不再跟着上游走。 */
@@ -90,6 +94,9 @@ export type Planet = {
   eqt: number | null;
   sma: number | null;
   dist: number | null;
+  /** 恒星在天球上的位置（赤经、赤纬，J2000，度） */
+  ra: number | null;
+  dec: number | null;
 };
 
 /*
@@ -108,6 +115,16 @@ function round(value: number | null): number | null {
 */
 function isCalculated(reflink: string): boolean {
   return /calculated/i.test(reflink);
+}
+
+/*
+  角度保留两位小数（0.01°）。不能用上面那个「四位有效数字」：赤经最大 360，
+  四位有效数字只剩 0.1° 的精度，而开普勒那片天区里的恒星彼此只隔零点几度。
+  0.01° 在一千秒差距外是 0.17 秒差距，比距离本身的误差小得多。
+*/
+function roundAngle(value: number | null): number | null {
+  if (value === null) return null;
+  return Math.round(value * 100) / 100;
 }
 
 export async function fetchExoplanets(fetchText: Fetcher): Promise<Planet[]> {
@@ -147,6 +164,8 @@ export async function fetchExoplanets(fetchText: Fetcher): Promise<Planet[]> {
       eqt: round(row.pl_eqt),
       sma: round(row.pl_orbsmax),
       dist: round(row.sy_dist),
+      ra: roundAngle(row.ra),
+      dec: roundAngle(row.dec),
     });
   }
   if (withoutYear > 0) {
@@ -195,6 +214,8 @@ export function toDataFile(planets: Planet[], fetchedAt: string): ExoplanetFile 
       eqt: planets.map(p => p.eqt),
       sma: planets.map(p => p.sma),
       dist: planets.map(p => p.dist),
+      ra: planets.map(p => p.ra),
+      dec: planets.map(p => p.dec),
     },
   };
 }
