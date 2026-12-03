@@ -46,3 +46,9 @@
 # 实测过：升级到 0.18.4 之后 format:check 会红在这个文件上（之前那份
 # 是被 prettier 展开过的，所以一直是绿的）。要改的是这条规则，不是那个文件。
 /public/katex
+
+# 采集出来的数据文件不归 prettier 管。
+#
+# public/data/ 里的 JSON 是 scripts/collect/ 生成、由 CI 提交的，故意不缩进
+# （它要被每个访客下载）。prettier 会把它展开成几万行。
+/public/data

@@ -1,0 +1,70 @@
+# 数据采集。
+#
+# 定时去上游取数据，和仓库里的上一份比，有变化就提交。提交进 main 之后
+# Cloudflare 照常构建发布 —— 和在后台发一篇文章走的是同一条路。
+#
+# 为什么放在 GitHub Actions 而不是 Cloudflare Workers 的定时任务：
+# Workers 免费版每次调用只有 10 ms CPU，解析几千行的表会超。
+# 这里的脚本和本地跑的是同一份（npm run collect），没有第二套逻辑。
+#
+# ⚠️ 这里用 GITHUB_TOKEN 做的提交**不会触发别的 workflow** —— GitHub 有意
+# 这样设计，防止 workflow 互相触发成环。所以数据提交不会跑 ci.yml；
+# 数据文件坏没坏，由 Cloudflare 那边的构建兜底。
+name: Collect data
+
+on:
+  schedule:
+    # 每周一 03:17 UTC。不取整点：整点是 Actions 定时任务最挤的时候，容易被推迟。
+    # 上游的表不是每天都变，一周一次足够。
+    - cron: "17 3 * * 1"
+  # 在 Actions 页面上手动点一次
+  workflow_dispatch:
+  # 采集脚本自己改了，就在那个分支上重跑一遍，让数据文件和脚本对得上
+  push:
+    paths:
+      - "scripts/collect/**"
+      - "src/data/**"
+      - ".github/workflows/collect.yml"
+
+# 只给这一个权限：把数据文件提交回来
+permissions:
+  contents: write
+
+# 同一个分支上不要两次采集同时跑，否则后一个 push 会被拒
+concurrency:
+  group: collect-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    name: Collect
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: "☁️ Checkout repository"
+        uses: actions/checkout@v4
+
+      - name: "🟩 Use Node.js"
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: "📦 Install dependencies"
+        run: npm ci
+
+      - name: "🪐 Collect exoplanets"
+        run: npm run collect -- exoplanets
+
+      - name: "💾 Commit data if it changed"
+        run: |
+          git add public/data
+          if git diff --cached --quiet; then
+            echo "数据没有变化，不提交"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "data: 更新系外行星数据"
+          git push
