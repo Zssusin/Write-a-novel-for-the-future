@@ -1,0 +1,250 @@
+/*
+  /viz/ 下面所有图表共用的「图表外壳」：系列色、读数、图例、悬停提示、
+  图下面的说明和数字表。每张图自己的画法（坐标轴、点、画布）留在各自的
+  组件里，这里只放长得一样的那部分 —— 这样第二张图不用把第一张的样式抄一遍，
+  读者在两张图之间切换时，图例和提示也是同一个样子。
+
+  由图表组件 import（不是全站样式表的一部分），所以只有图表页会带上它。
+  类名都带 viz- 前缀：这是一份不带作用域的普通 CSS，前缀是它唯一的隔离。
+*/
+
+.viz {
+  /*
+    三个系列色。**算过的，不是挑的**：对着亮色底 #ffffff 逐对验证过色觉障碍下
+    的可分辨度。散点图里任意两类都可能挨着，能同时分得开的上限就是三种。
+    要换色就得重新验证，别凭眼睛改。亮色下橙和绿对白底的对比度偏低，
+    所以每张图都必须带图例和数字表：身份不能只靠颜色认。
+  */
+  --series-transit: #257de0;
+  --series-rv: #f47230;
+  --series-other: #00b894;
+  position: relative;
+  min-height: 24rem;
+}
+
+/* 暗色不是亮色的自动翻转，是对着 #0d1d42 另选、另验证的一组 */
+[data-theme="dark"] .viz {
+  --series-transit: #338ced;
+  --series-rv: #e76624;
+  --series-other: #00a888;
+}
+
+.viz .transit {
+  --series: var(--series-transit);
+}
+.viz .rv {
+  --series: var(--series-rv);
+}
+.viz .other {
+  --series: var(--series-other);
+}
+
+/* ── 加载中 / 出错 ── */
+.viz-state {
+  color: var(--muted-foreground);
+  padding-block: 8rem;
+  text-align: center;
+}
+
+/* ── 读数 ── */
+.viz-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+}
+.viz-readout p {
+  margin: 0;
+}
+.viz-readout strong {
+  color: var(--heading);
+  font-family: var(--font-stack-mono);
+  font-size: 1.5rem;
+  font-weight: 600;
+  /* 等宽数字：播放时数字在变，位数不变的时候不该左右抖 */
+  font-variant-numeric: tabular-nums;
+}
+.viz-sub {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 按钮 ── */
+.viz-btn {
+  flex: none;
+  border: 1px solid var(--foreground);
+  padding: 0.375rem 0.75rem;
+  color: var(--foreground);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.viz-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.viz-btn[aria-pressed="true"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+.viz-btn[aria-pressed="true"]:hover {
+  border-color: var(--foreground);
+  color: var(--background);
+}
+
+/* ── 图例 ── */
+.viz-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  font-size: 0.875rem;
+  list-style: none;
+}
+.viz-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.viz-legend svg,
+.viz-tip svg,
+.viz-details table svg {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.viz-count {
+  color: var(--muted-foreground);
+  font-family: var(--font-stack-mono);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.viz-swatch {
+  fill: var(--series);
+}
+.viz-swatch.hollow {
+  fill: none;
+  stroke: var(--muted-foreground);
+  stroke-width: 1.5;
+}
+.viz-swatch.sol {
+  fill: var(--background);
+  stroke: var(--foreground);
+  stroke-width: 1.5;
+}
+
+/* ── 图的容器：悬停提示相对它定位 ── */
+.viz-plot {
+  position: relative;
+  margin-top: 0.5rem;
+}
+
+/* ── 悬停提示 ── */
+.viz-tip {
+  position: absolute;
+  z-index: 10;
+  transform: translate(14px, -50%);
+  border: 1px solid var(--foreground);
+  background: var(--background);
+  padding: 0.5rem 0.75rem;
+  width: max-content;
+  max-width: 16rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  pointer-events: none;
+}
+.viz-tip.flip {
+  transform: translate(calc(-100% - 14px), -50%);
+}
+.viz-tip p {
+  margin: 0;
+}
+.viz-tip .name {
+  color: var(--heading);
+  font-weight: 600;
+}
+.viz-tip .viz-sub {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+}
+.viz-tip dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0 0.75rem;
+  margin: 0.375rem 0 0;
+}
+.viz-tip dt {
+  color: var(--muted-foreground);
+}
+.viz-tip dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 图下面的东西 ── */
+.viz-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.viz-check input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--accent);
+}
+.viz-note {
+  margin: 0.75rem 0 0;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  line-height: 1.7;
+}
+.viz-note a {
+  color: var(--accent);
+  text-decoration: underline dashed;
+  text-underline-offset: 4px;
+}
+.viz-note code {
+  font-family: var(--font-stack-mono);
+}
+
+.viz-details {
+  margin-top: 1rem;
+  border-block: 1px solid var(--border);
+  padding-block: 0.5rem;
+  font-size: 0.875rem;
+}
+.viz-details summary {
+  cursor: pointer;
+}
+.viz-details table {
+  margin-top: 0.5rem;
+  width: 100%;
+  border-collapse: collapse;
+}
+.viz-details th,
+.viz-details td {
+  border-top: 1px solid var(--border);
+  padding: 0.375rem 0.5rem 0.375rem 0;
+  text-align: start;
+  font-weight: 400;
+}
+.viz-details thead th {
+  border-top: 0;
+  color: var(--muted-foreground);
+}
+.viz-details table svg {
+  display: inline-block;
+  vertical-align: -1px;
+}
+.viz-details .num {
+  font-family: var(--font-stack-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}

@@ -26,6 +26,9 @@
 
 全链路没有数据库，也没有需要盯着的服务器进程。
 
+`/viz/` 下面的图表用的数据走的也是这条路：GitHub Actions 定时去上游取，
+有变化就把数据文件提交进 `main`。详见 [docs/数据采集.md](docs/数据采集.md)。
+
 图片 2026-08-26 从 R2 搬回了仓库（`src/content/posts/img/`），由 Astro 在
 构建时处理 —— 它自己量尺寸、自己出各档缩略图、自己加内容哈希。
 换来的是写文章时不用再管文件名、尺寸和上传，代价是图片进 git（当时 19 张
@@ -86,6 +89,7 @@ frontmatter 的字段和约束定义在 [`src/content.config.ts`](src/content.co
 
 [Astro](https://astro.build/) · [TypeScript](https://www.typescriptlang.org/) ·
 [TailwindCSS](https://tailwindcss.com/) · [Pagefind](https://pagefind.app/)（静态搜索） ·
+[Svelte](https://svelte.dev/) + [D3](https://d3js.org/)（交互图表） ·
 [Sveltia CMS](https://github.com/sveltia/sveltia-cms)（后台） ·
 [Satori](https://github.com/vercel/satori) + [Sharp](https://sharp.pixelplumbing.com/)（动态 OG 图） ·
 [Cloudflare Workers](https://workers.cloudflare.com/)（部署） ·

@@ -1,0 +1,67 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Breadcrumb from "@/components/Breadcrumb.astro";
+import Main from "@/components/Main.astro";
+import Footer from "@/components/Footer.astro";
+import ExoplanetMap3D from "@/components/viz/ExoplanetMap3D.svelte";
+import { vizPage } from "@/data/viz";
+import config from "@/config";
+
+const page = vizPage("exoplanet-map");
+---
+
+<Layout title={`${page.title} | ${config.site.title}`} description={page.desc}>
+  <Header />
+
+  <Breadcrumb current={page.title} />
+
+  <Main pageTitle={page.title} pageDesc={page.desc} sidebar={false}>
+    {
+      /*
+        client:load 的理由和图谱页一样：图就是这一页的正文。
+        下面每一段中文都写在同一行里，别手动折行（汉字之间的换行会变成空格）。
+      */
+    }
+    <ExoplanetMap3D client:load />
+
+    <div class="app-prose max-w-app mt-10">
+      <h2>怎么读这张图</h2>
+      <p>
+        太阳在正中间，每个点是一颗已经确认有行星的恒星，放在它相对太阳的真实方向和距离上。那几圈细线画在银河系的盘面上，标的是离太阳多远；虚线指向银河系的中心。指着一颗星的时候，会有一根线垂到盘面上，告诉你它在盘面的上方还是下方。
+      </p>
+      <p>先别急着拉近，就在「6,000 光年」这一档转一圈，能看到三样东西：</p>
+      <ul>
+        <li>
+          <strong>中间一团。</strong
+          >太阳周围几百光年内，各个方向都有。视向速度法和后来的巡天望远镜找的都是又近又亮的恒星，而近的恒星哪个方向都有。
+        </li>
+        <li>
+          <strong>一根伸出去的锥子。</strong
+          >这是开普勒望远镜。它四年里一直盯着天鹅座和天琴座之间的同一小块天区，所以它找到的行星全在那一个方向上，从一千光年一直排到五千光年外。
+        </li>
+        <li>
+          <strong>换到「3 万光年」，还有一根指向银河系中心的细针。</strong
+          >那是微引力透镜法：它需要背景里有密密麻麻的恒星，所以只往银心方向看，找到的行星也就排在那条视线上，最远的两万多光年。
+        </li>
+      </ul>
+
+      <h2>这是望远镜的形状</h2>
+      <p>
+        锥子和针都不是行星的分布，是我们往哪儿看的痕迹。开普勒那个锥子里的恒星并不特别，换一个恒星同样密的方向，照样盯上四年，大概也能找出差不多多的行星，只是没人那样盯过。
+      </p>
+      <p>
+        把年份拖回去再播放一遍会更清楚：先是太阳附近零零星星地亮起来，2014 年和
+        2016 年锥子突然成形，2018
+        年之后的八年里，中间那一团又密了一倍多。图上每一块形状，都对得上某一台望远镜、某一种方法。
+      </p>
+
+      <h2>我们看过的地方有多小</h2>
+      <p>
+        银河系的盘面直径大约十万光年。这张图最大的一档是三万光年，而绝大多数的点挤在离太阳几千光年以内。已知的几千个行星系统，是从银河系几千亿颗恒星里，紧挨着我们的这一小撮中找出来的。
+      </p>
+    </div>
+  </Main>
+
+  <Footer />
+</Layout>

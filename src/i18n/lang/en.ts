@@ -6,6 +6,7 @@ export default {
     posts: "Posts",
     tags: "Tags",
     about: "About",
+    viz: "Charts",
     archives: "Archives",
     search: "Search",
   },
@@ -78,6 +79,9 @@ export default {
 
     searchTitle: "Search",
     searchDesc: "Search any article ...",
+
+    vizTitle: "Charts",
+    vizDesc: "Public space data, drawn as charts you can explore.",
   },
   a11y: {
     skipToContent: "Skip to content",

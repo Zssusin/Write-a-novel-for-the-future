@@ -1,0 +1,112 @@
+---
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Breadcrumb from "@/components/Breadcrumb.astro";
+import Main from "@/components/Main.astro";
+import Footer from "@/components/Footer.astro";
+import ExoplanetAtlas from "@/components/viz/ExoplanetAtlas.svelte";
+import type { ExoplanetFile } from "@/data/exoplanets";
+import { vizPage } from "@/data/viz";
+import config from "@/config";
+
+const page = vizPage("exoplanets");
+
+/*
+  图本身在浏览器里取数据（见 ExoplanetAtlas.svelte 顶部）。这里构建时再读一遍
+  同一个文件，只为了让**正文里的数字**是算出来的而不是手写的 —— 「2016 年
+  新增 1,504 颗」这种话，手写的话下次采集之后就可能悄悄变成错的。
+
+  用 process.cwd() 而不是 import.meta.url：构建之后这段代码在 dist/ 的
+  某个 chunk 里，相对它自己找不到 public/。npm run build 总是从仓库根跑的。
+*/
+const file = JSON.parse(
+  await readFile(
+    path.join(process.cwd(), "public/data/exoplanets.json"),
+    "utf8"
+  )
+) as ExoplanetFile;
+
+const { year, radiusCalc } = file.columns;
+const addedIn = (y: number) => year.filter(v => v === y).length;
+const calculated = radiusCalc.filter(v => v === 1).length;
+
+const n = (value: number) => value.toLocaleString("zh-CN");
+---
+
+<Layout title={`${page.title} | ${config.site.title}`} description={page.desc}>
+  <Header />
+
+  <Breadcrumb current={page.title} />
+
+  <Main pageTitle={page.title} pageDesc={page.desc} sidebar={false}>
+    {
+      /*
+        client:load：这张图就是这一页的正文，没有「等滚到了再加载」的余地。
+        图取到数据之前显示的是「正在加载数据」，那一行是服务端渲染出来的，
+        所以关掉 JS 的读者看到的是一句人话和下面的全部说明文字，不是一块空白。
+      */
+    }
+    <ExoplanetAtlas client:load />
+
+    {
+      /*
+        ⚠️ 下面每一段中文都写在**同一行**里，别手动折行。HTML 里汉字之间的
+        换行会被浏览器渲染成一个空格（「周围 找到」），读起来像排错了。
+        prettier 只会在本来就有空格的地方折（数字两边），那些地方折了不影响。
+      */
+    }
+    <div class="app-prose max-w-app mt-10">
+      <h2>怎么读这张图</h2>
+      <p>
+        每个点是一颗已确认的系外行星。越靠右，公转一圈越久，也就是离它的恒星越远；越靠上，个头越大。两根轴都是对数刻度：每往右或往上走一格，数值不是加一截，而是翻若干倍。这样周期几小时的和周期几百年的才能放进同一张图。
+      </p>
+      <p>图上能看出三团：</p>
+      <ul>
+        <li>
+          <strong>左上角的一团是热木星。</strong
+          >和木星差不多大，却几天就绕恒星一圈。1995
+          年在类太阳恒星周围找到的第一颗系外行星飞马座 51 b 就在这里，周期 4.2
+          天。
+        </li>
+        <li>
+          <strong>中间偏下、最密的一团</strong
+          >比地球大、比海王星小，周期从几天到几个月。太阳系里没有这样的行星，它们却是目前找到最多的一类，几乎全是凌星法找到的。
+        </li>
+        <li>
+          <strong>右上方的一条横带</strong
+          >是视向速度法找到的巨行星，周期几百到几千天。它们排成一条带不是巧合，原因在下面「哪些是测的，哪些是算的」里。
+        </li>
+      </ul>
+
+      <h2>拖一下年份</h2>
+      <p>
+        把年份拖回 1992
+        年，图上只有两颗，而且绕的是一颗脉冲星。之后二十年，点是一颗一颗长出来的。然后是两次跳变：2014
+        年一年新增 {n(addedIn(2014))} 颗，2016 年新增 {n(addedIn(2016))} 颗，都是开普勒望远镜的观测数据成批验证的结果。中间那一大团，主要就是这两年出现的。
+      </p>
+
+      <h2>空白不等于没有</h2>
+      <p>
+        图的右下角几乎是空的，而地球、金星、火星正好都落在那片空白里。这不说明像地球这样的行星少，只说明现在的办法很难找到它们。凌星法要等行星从恒星前面经过好几次才能确认，周期一年的行星就得连续盯上好几年；视向速度法看的是恒星被行星拽动的幅度，行星越小、离得越远，这个幅度越小。
+      </p>
+      <p>所以这张图画的是「我们找得到什么」，不是「外面有什么」。</p>
+
+      <h2>哪些是测的，哪些是算的</h2>
+      <p>
+        行星的半径基本只有凌星法能直接量出来，视向速度法量到的是质量（严格说是质量的下限）。NASA
+        的这张表为了让每颗行星的参数尽量齐全，对没有实测半径的行星，按<a
+          href="https://exoplanetarchive.ipac.caltech.edu/docs/pscp_calc.html"
+          target="_blank"
+          rel="noopener noreferrer">一条经验的质量—半径关系</a
+        >从质量推算了一个半径填进去。表里有 {n(calculated)} 颗行星的半径是这样来的，图上把它们画成空心。
+      </p>
+      <p>
+        这条关系在木星质量附近几乎是平的：质量大上好几倍，半径也差不多。于是这些行星不管质量差多少，都被算到了相近的半径上，挤成一条横带。那条带是算法的形状，不是行星的形状。勾上图下面的「只看实测的半径」，它就消失了。
+      </p>
+    </div>
+  </Main>
+
+  <Footer />
+</Layout>
