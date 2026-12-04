@@ -9,11 +9,9 @@
 
     ── 几个有意的决定，改之前先看 ──
 
-    · 颜色只有三种，而且是**算过的**，不是挑的。散点图里任意两类都可能挨着，
-      要保证色觉障碍的读者也分得开，三种是上限。下面 style 里那六个色值
-      （亮暗各三个）是对着本站的两个底色 #ffffff / #0d1d42 逐对验证过的，
-      要换色就得重新验证，别凭眼睛改。亮色下橙和绿对白底的对比度偏低，
-      所以图例和下面的数字表是**必须**的，不是装饰：身份不能只靠颜色认。
+    · 颜色只有三种，而且是**算过的**，不是挑的（色值和来历在 viz.css 顶部）。
+      所以发现方法有十来种，图上却只分三组；图例和下面的数字表是**必须**的，
+      不是装饰：身份不能只靠颜色认。
 
     · 点是 SVG 的 <circle>，按**发现年份**分组放在 <g> 里。拖年份时改的只是
       三十几个 <g> 的 class，六千个点本身不重画 —— 所以播放是顺的。
@@ -28,8 +26,10 @@
   import { onMount } from "svelte";
   import { scaleLog } from "d3-scale";
   import { quadtree } from "d3-quadtree";
+  import YearScrubber from "./YearScrubber.svelte";
+  import { loadExoplanets } from "./loadExoplanets";
+  import "./viz.css";
   import {
-    EXOPLANET_SCHEMA,
     METHOD_GROUPS,
     methodGroup,
     methodLabel,
@@ -47,8 +47,6 @@
   const MARGIN = { top: 30, right: 14, bottom: 46, left: 40 };
   /* 指针离点多远还算「指着它」，像素 */
   const HOVER_REACH = 28;
-  /* 播放时每一年停多久，毫秒 */
-  const STEP_MS = 550;
 
   const GROUP_LABEL: Record<MethodGroup, string> = {
     transit: "凌星法",
@@ -96,7 +94,6 @@
   let error = $state<string | null>(null);
 
   let year = $state(0);
-  let playing = $state(false);
   let measuredOnly = $state(false);
   let hovered = $state.raw<Point | null>(null);
   let width = $state(720);
@@ -107,17 +104,8 @@
 
   onMount(() => {
     const controller = new AbortController();
-    fetch(src, { signal: controller.signal })
-      .then(response => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.json();
-      })
-      .then((file: ExoplanetFile) => {
-        if (file.schema !== EXOPLANET_SCHEMA) {
-          throw new Error(
-            `数据文件的格式版本是 ${file.schema}，这张图只认 ${EXOPLANET_SCHEMA}`
-          );
-        }
+    loadExoplanets(src, controller.signal)
+      .then(file => {
         data = file;
         year = file.columns.year.reduce((a, b) => Math.max(a, b), 0);
       })
@@ -258,25 +246,6 @@
     }
   });
 
-  $effect(() => {
-    if (!playing) return;
-    const timer = setInterval(() => {
-      if (year >= years.max) playing = false;
-      else year++;
-    }, STEP_MS);
-    return () => clearInterval(timer);
-  });
-
-  function togglePlay() {
-    if (playing) {
-      playing = false;
-      return;
-    }
-    // 已经在最后一年了，再按播放就从头来
-    if (year >= years.max) year = years.min;
-    playing = true;
-  }
-
   const integer = new Intl.NumberFormat("zh-CN");
   const compact = new Intl.NumberFormat("zh-CN", {
     maximumSignificantDigits: 3,
@@ -328,68 +297,51 @@
   const fetchedDate = $derived(data ? data.source.fetchedAt.slice(0, 10) : "");
 </script>
 
-<div class="atlas" bind:clientWidth={width}>
+<div class="viz" bind:clientWidth={width}>
   {#if error}
-    <p class="state" role="alert">
+    <p class="viz-state" role="alert">
       数据没有加载出来（{error}）。刷新页面再试一次。
     </p>
   {:else if !data}
-    <p class="state">正在加载数据……</p>
+    <p class="viz-state">正在加载数据……</p>
   {:else}
-    <div class="readout">
+    <div class="viz-readout">
       <p>
         截至 <strong>{year}</strong> 年，已确认
         <strong>{integer.format(tally.total)}</strong> 颗
       </p>
-      <p class="sub">这一年新增 {integer.format(tally.added)} 颗</p>
+      <p class="viz-sub">这一年新增 {integer.format(tally.added)} 颗</p>
     </div>
 
-    <div class="controls">
-      <button type="button" onclick={togglePlay} aria-pressed={playing}>
-        {playing ? "暂停" : "播放"}
-      </button>
-      <label class="slider">
-        <span>{years.min}</span>
-        <input
-          type="range"
-          min={years.min}
-          max={years.max}
-          step="1"
-          bind:value={year}
-          oninput={() => (playing = false)}
-          aria-label="发现年份"
-          aria-valuetext={`${year} 年`}
-        />
-        <span>{years.max}</span>
-      </label>
-    </div>
+    <YearScrubber bind:year min={years.min} max={years.max} />
 
-    <ul class="legend" aria-label="图例">
+    <ul class="viz-legend" aria-label="图例">
       {#each METHOD_GROUPS as group (group)}
         <li>
           <svg viewBox="0 0 12 12" aria-hidden="true">
-            <circle cx="6" cy="6" r="4.5" class="swatch {group}" />
+            <circle cx="6" cy="6" r="4.5" class="viz-swatch {group}" />
           </svg>
           {GROUP_LABEL[group]}
-          <span class="count">{integer.format(tally.byGroup[group])}</span>
+          <span class="viz-count">{integer.format(tally.byGroup[group])}</span>
         </li>
       {/each}
       <li>
         <svg viewBox="0 0 12 12" aria-hidden="true">
-          <circle cx="6" cy="6" r="3.75" class="swatch hollow" />
+          <circle cx="6" cy="6" r="3.75" class="viz-swatch hollow" />
         </svg>
         空心：半径是推算的
       </li>
       <li>
         <svg viewBox="0 0 12 12" aria-hidden="true">
-          <circle cx="6" cy="6" r="4.25" class="swatch sol" />
+          <circle cx="6" cy="6" r="4.25" class="viz-swatch sol" />
         </svg>
         太阳系的行星
       </li>
     </ul>
 
-    <div class="plot">
+    <div class="viz-plot">
       <svg
+        class="chart"
         {width}
         {height}
         viewBox="0 0 {width} {height}"
@@ -491,16 +443,16 @@
 
       {#if tip}
         <div
-          class="tip"
+          class="viz-tip"
           class:flip={tip.flip}
           style:left="{tip.left}px"
           style:top="{tip.top}px"
           role="status"
         >
           <p class="name">{tip.name}</p>
-          <p class="sub">
+          <p class="viz-sub">
             <svg viewBox="0 0 12 12" aria-hidden="true">
-              <circle cx="6" cy="6" r="4.5" class="swatch {tip.group}" />
+              <circle cx="6" cy="6" r="4.5" class="viz-swatch {tip.group}" />
             </svg>
             {tip.sub}
           </p>
@@ -514,18 +466,18 @@
       {/if}
     </div>
 
-    <label class="check">
+    <label class="viz-check">
       <input type="checkbox" bind:checked={measuredOnly} />
       只看实测的半径（隐藏空心点）
     </label>
 
     <!-- 这两段说明里的中文别手动折行：汉字之间的换行会被渲染成一个空格 -->
-    <p class="note">
+    <p class="viz-note">
       图上画的是同时有周期和半径的行星。另有 {integer.format(plotted.missing)}
       颗缺其中一项、{integer.format(plotted.outside)} 颗落在坐标范围之外，没有画出来，但都计入了上面的数字。
     </p>
 
-    <details>
+    <details class="viz-details">
       <summary>按发现方法看数字</summary>
       <table>
         <thead>
@@ -546,7 +498,7 @@
                     cx="6"
                     cy="6"
                     r="4.5"
-                    class="swatch {groupOfMethod[index]}"
+                    class="viz-swatch {groupOfMethod[index]}"
                   />
                 </svg>
                 {GROUP_LABEL[groupOfMethod[index]]}
@@ -559,7 +511,7 @@
       </table>
     </details>
 
-    <p class="note">
+    <p class="viz-note">
       数据来自
       <a
         href={data.source.url}
@@ -577,148 +529,8 @@
 </div>
 
 <style>
-  .atlas {
-    /* 三个系列色。对着 #ffffff 验证过，换色要重新验证（见文件顶部） */
-    --series-transit: #257de0;
-    --series-rv: #f47230;
-    --series-other: #00b894;
-    position: relative;
-    min-height: 24rem;
-  }
-
-  /* 暗色不是亮色的自动翻转，是对着 #0d1d42 另选、另验证的一组 */
-  :global([data-theme="dark"]) .atlas {
-    --series-transit: #338ced;
-    --series-rv: #e76624;
-    --series-other: #00a888;
-  }
-
-  .transit {
-    --series: var(--series-transit);
-  }
-  .rv {
-    --series: var(--series-rv);
-  }
-  .other {
-    --series: var(--series-other);
-  }
-
-  .state {
-    color: var(--muted-foreground);
-    padding-block: 8rem;
-    text-align: center;
-  }
-
-  /* ── 读数 ── */
-  .readout {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.25rem 1.5rem;
-  }
-  .readout p {
-    margin: 0;
-  }
-  .readout strong {
-    color: var(--heading);
-    font-family: var(--font-stack-mono);
-    font-size: 1.5rem;
-    font-weight: 600;
-    /* 等宽数字：播放时数字在变，位数不变的时候不该左右抖 */
-    font-variant-numeric: tabular-nums;
-  }
-  .sub {
-    color: var(--muted-foreground);
-    font-size: 0.875rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* ── 控件 ── */
-  .controls {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin-top: 0.75rem;
-  }
-  button {
-    flex: none;
-    min-width: 4.5rem;
-    border: 1px solid var(--foreground);
-    padding: 0.375rem 0.75rem;
-    color: var(--foreground);
-    font-size: 0.875rem;
-    cursor: pointer;
-  }
-  button:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-  .slider {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    gap: 0.5rem;
-    color: var(--muted-foreground);
-    font-family: var(--font-stack-mono);
-    font-size: 0.75rem;
-  }
-  .slider input {
-    flex: 1;
-    min-width: 0;
-    /* 拖动条本身给足高度，手指才按得住 */
-    height: 1.75rem;
-    accent-color: var(--accent);
-  }
-
-  /* ── 图例 ── */
-  .legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem 1.25rem;
-    margin: 0.75rem 0 0;
-    padding: 0;
-    font-size: 0.875rem;
-    list-style: none;
-  }
-  .legend li {
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-  }
-  .legend svg,
-  .tip svg,
-  td svg {
-    flex: none;
-    width: 0.75rem;
-    height: 0.75rem;
-  }
-  .count {
-    color: var(--muted-foreground);
-    font-family: var(--font-stack-mono);
-    font-size: 0.8125rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .swatch {
-    fill: var(--series);
-  }
-  .swatch.hollow {
-    fill: none;
-    stroke: var(--muted-foreground);
-    stroke-width: 1.5;
-  }
-  .swatch.sol {
-    fill: var(--background);
-    stroke: var(--foreground);
-    stroke-width: 1.5;
-  }
-
-  /* ── 图 ── */
-  .plot {
-    position: relative;
-    margin-top: 0.5rem;
-  }
-  .plot > svg {
+  /* 读数、图例、提示、数字表这些「外壳」的样式在 viz.css，这里只有这张图自己的画法 */
+  .chart {
     display: block;
     /* 上下滑动仍然滚页面，不被图吃掉 */
     touch-action: pan-y;
@@ -787,113 +599,5 @@
     stroke: var(--background);
     stroke-width: 2;
     pointer-events: none;
-  }
-
-  /* ── 悬停提示 ── */
-  .tip {
-    position: absolute;
-    z-index: 10;
-    transform: translate(14px, -50%);
-    border: 1px solid var(--foreground);
-    background: var(--background);
-    padding: 0.5rem 0.75rem;
-    width: max-content;
-    max-width: 16rem;
-    font-size: 0.8125rem;
-    line-height: 1.5;
-    pointer-events: none;
-  }
-  .tip.flip {
-    transform: translate(calc(-100% - 14px), -50%);
-  }
-  .tip p {
-    margin: 0;
-  }
-  .tip .name {
-    color: var(--heading);
-    font-weight: 600;
-  }
-  .tip .sub {
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-    font-size: 0.8125rem;
-  }
-  .tip dl {
-    display: grid;
-    grid-template-columns: auto auto;
-    gap: 0 0.75rem;
-    margin: 0.375rem 0 0;
-  }
-  .tip dt {
-    color: var(--muted-foreground);
-  }
-  .tip dd {
-    margin: 0;
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* ── 图下面的东西 ── */
-  .check {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-top: 0.5rem;
-    font-size: 0.875rem;
-    cursor: pointer;
-  }
-  .check input {
-    width: 1rem;
-    height: 1rem;
-    accent-color: var(--accent);
-  }
-  .note {
-    margin: 0.75rem 0 0;
-    color: var(--muted-foreground);
-    font-size: 0.8125rem;
-    line-height: 1.7;
-  }
-  .note a {
-    color: var(--accent);
-    text-decoration: underline dashed;
-    text-underline-offset: 4px;
-  }
-  .note code {
-    font-family: var(--font-stack-mono);
-  }
-
-  details {
-    margin-top: 1rem;
-    border-block: 1px solid var(--border);
-    padding-block: 0.5rem;
-    font-size: 0.875rem;
-  }
-  summary {
-    cursor: pointer;
-  }
-  table {
-    margin-top: 0.5rem;
-    width: 100%;
-    border-collapse: collapse;
-  }
-  th,
-  td {
-    border-top: 1px solid var(--border);
-    padding: 0.375rem 0.5rem 0.375rem 0;
-    text-align: start;
-    font-weight: 400;
-  }
-  thead th {
-    border-top: 0;
-    color: var(--muted-foreground);
-  }
-  td svg {
-    display: inline-block;
-    vertical-align: -1px;
-  }
-  .num {
-    font-family: var(--font-stack-mono);
-    font-variant-numeric: tabular-nums;
-    text-align: end;
   }
 </style>
