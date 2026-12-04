@@ -5,7 +5,7 @@
 # 只是安静地停在上一个版本。所以这里也在 push 上跑一遍：GitHub 会为失败的
 # push 给你发邮件。
 #
-# 跑的就是本地那条 npm run build（里面含 check:posts 和 astro check），
+# 跑的就是本地那条 npm run build（里面含 check:posts、astro check 和 svelte-check），
 # 没有第二套构建方式 —— 两边不一致的话，这个 job 绿了也说明不了什么。
 name: CI
 
@@ -55,6 +55,10 @@ jobs:
 
       - name: "📝 Checking code format"
         run: npm run format:check
+
+      # 采集脚本的测试。用的是录下来的上游响应，不联网，几百毫秒
+      - name: "🧪 Run tests"
+        run: npm test
 
       - name: "🚀 Build the project"
         run: npm run build

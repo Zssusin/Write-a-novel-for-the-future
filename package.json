@@ -7,9 +7,10 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "npm run check:posts && node scripts/sync-katex.mjs --check && astro check && rm -rf public/pagefind && astro build && pagefind --site dist && cp -r dist/pagefind public/",
+    "build": "npm run check:posts && node scripts/sync-katex.mjs --check && astro check && npm run check:svelte && rm -rf public/pagefind && astro build && pagefind --site dist && cp -r dist/pagefind public/",
     "uid": "node scripts/check-posts.mjs --new-uid",
     "check:posts": "node scripts/check-posts.mjs",
+    "check:svelte": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "sync:katex": "node scripts/sync-katex.mjs",
     "preview": "astro preview",
     "sync": "astro sync",
@@ -17,7 +18,8 @@
     "format:check": "prettier --check .",
     "format": "prettier --write .",
     "lint": "eslint .",
-    "collect": "node scripts/collect/run.ts"
+    "collect": "node scripts/collect/run.ts",
+    "test": "node --test \"scripts/**/*.test.ts\""
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.2.0",
@@ -62,6 +64,7 @@
     "prettier-plugin-astro": "0.14.1",
     "prettier-plugin-svelte": "^4.2.0",
     "prettier-plugin-tailwindcss": "^0.8.0",
+    "svelte-check": "^4.7.9",
     "typescript": "^6.0.3",
     "wrangler": "^4.114.0"
   }
