@@ -8,6 +8,8 @@
     返回录好的样本的假 Fetcher 进去，就不用真的去敲上游的门。
 */
 
+import { log } from "./log.ts";
+
 /** 给一个地址，拿回响应正文。失败就抛错。 */
 export type Fetcher = (url: string) => Promise<string>;
 
@@ -20,6 +22,11 @@ export type FetcherOptions = {
   retries?: number;
   /** 第一次重试前等多久，之后每次翻倍，毫秒 */
   backoffMs?: number;
+  /**
+   * 真正发请求的那个函数，默认是全局的 fetch。留这个口子只为了测试：
+   * 重试、退避、被拒就停这几条规矩，不该靠「真的把上游敲挂一次」来验证。
+   */
+  fetchImpl?: typeof fetch;
 };
 
 /** 上游用状态码明确说了「不」。这种错不重试 —— 再敲只会被拉黑。 */
@@ -37,8 +44,13 @@ export class UpstreamRefusedError extends Error {
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 export function createFetcher(options: FetcherOptions): Fetcher {
-  const { userAgent, timeoutMs = 60_000, retries = 2, backoffMs = 5_000 } =
-    options;
+  const {
+    userAgent,
+    timeoutMs = 60_000,
+    retries = 2,
+    backoffMs = 5_000,
+    fetchImpl = fetch,
+  } = options;
 
   return async url => {
     let lastError: unknown;
@@ -46,12 +58,12 @@ export function createFetcher(options: FetcherOptions): Fetcher {
     for (let attempt = 0; attempt <= retries; attempt++) {
       if (attempt > 0) {
         const wait = backoffMs * 2 ** (attempt - 1);
-        console.log(`  第 ${attempt} 次重试，先等 ${wait / 1000} 秒`);
+        log(`  第 ${attempt} 次重试，先等 ${wait / 1000} 秒`);
         await sleep(wait);
       }
 
       try {
-        const response = await fetch(url, {
+        const response = await fetchImpl(url, {
           headers: { "user-agent": userAgent, accept: "application/json" },
           signal: AbortSignal.timeout(timeoutMs),
         });

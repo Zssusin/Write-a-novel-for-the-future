@@ -17,8 +17,11 @@
     fetchExoplanets  去上游取，校验每一行，转成站内的形状（适配器）
     toDataFile       把行转成按列存的数据文件（发布）
     sameData         和上一份比，判断数据本身有没有变
+
+  另外还有 sampleExoplanetRows：录制测试样本时，从整表里抽一小部分出来。
 */
 
+import { log } from "../lib/log.ts";
 import { z } from "astro/zod";
 import type { Fetcher } from "../lib/http.ts";
 import {
@@ -169,7 +172,7 @@ export async function fetchExoplanets(fetchText: Fetcher): Promise<Planet[]> {
     });
   }
   if (withoutYear > 0) {
-    console.log(`  跳过 ${withoutYear} 行：没有发现年份`);
+    log(`  跳过 ${withoutYear} 行：没有发现年份`);
   }
 
   /*
@@ -218,6 +221,21 @@ export function toDataFile(planets: Planet[], fetchedAt: string): ExoplanetFile 
       dec: planets.map(p => p.dec),
     },
   };
+}
+
+/*
+  录制测试样本时用：整表六千多行、几 MB，没必要全进仓库。
+  每隔固定行数取一行，取出来的行**原样不动** —— 上游按行星名排序，
+  等距抽样能把各种发现方法、缺测的情况都带上几条。
+
+  步长是定死的而不是「凑够多少条」：这样上游加了新行星之后重新录制，
+  样本里大部分还是原来那些行，diff 看得出真正变了的是什么。
+*/
+export const SAMPLE_EVERY = 97;
+
+export function sampleExoplanetRows(body: unknown): unknown {
+  if (!Array.isArray(body)) return body;
+  return body.filter((_, index) => index % SAMPLE_EVERY === 0);
 }
 
 /** 两份文件的**数据**是否相同。source.fetchedAt 不算 —— 那是采集时间，每次都不一样。 */
