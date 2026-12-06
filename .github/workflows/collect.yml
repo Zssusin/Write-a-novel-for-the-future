@@ -19,6 +19,13 @@ on:
     - cron: "17 3 * * 1"
   # 在 Actions 页面上手动点一次
   workflow_dispatch:
+    inputs:
+      # 测试用的是录下来的上游真实响应（scripts/collect/fixtures/）。
+      # 改了查询的列之后勾上这一项重新录，否则测试会报「样本过期」。
+      record:
+        description: "同时重新录制测试样本"
+        type: boolean
+        default: false
   # 采集脚本自己改了，就在那个分支上重跑一遍，让数据文件和脚本对得上
   push:
     paths:
@@ -55,11 +62,12 @@ jobs:
         run: npm ci
 
       - name: "🪐 Collect exoplanets"
-        run: npm run collect -- exoplanets
+        # 只有手动触发并勾了 record 时才带 --record；定时和 push 触发时 inputs 是空的
+        run: npm run collect -- exoplanets ${{ inputs.record && '--record' || '' }}
 
       - name: "💾 Commit data if it changed"
         run: |
-          git add public/data
+          git add public/data scripts/collect/fixtures
           if git diff --cached --quiet; then
             echo "数据没有变化，不提交"
             exit 0
